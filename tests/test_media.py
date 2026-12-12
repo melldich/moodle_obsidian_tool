@@ -36,14 +36,14 @@ YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 )
 def test_youtube_links_share_one_key(url: str) -> None:
     video = video_from_url(url, "Lecture")
-    assert video is not None and video.key == "yt-dQw4w9WgXcQ" and video.url == YT
+    assert video is not None and video.key == "yt-dQw4w9WgXcQ" and video.url == YT  # gitleaks:allow (YouTube video id)
 
 
 def test_non_video_links_are_ignored() -> None:
     assert video_from_url("https://www.youtube.com/@CoreySchafer", "channel") is None
     assert video_from_url("https://example.com/watch?v=dQw4w9WgXcQ", "other site") is None
     drive = video_from_url("https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=sharing", "rec")
-    assert drive is not None and drive.key == "gd-1AbCdEfGhIjK"
+    assert drive is not None and drive.key == "gd-1AbCdEfGhIjK"  # gitleaks:allow (Drive file id)
 
 
 def test_choose_track_prefers_manual_then_original_language() -> None:
