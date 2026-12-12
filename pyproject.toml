@@ -31,6 +31,7 @@ dependencies = [
   "pillow",
   "beautifulsoup4",
   "yt-dlp[default]>=2025.11",
+  "mcp>=2.0",
 ]
 
 [project.optional-dependencies]
@@ -79,6 +80,10 @@ strict = true
 python_version = "3.11"
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pypdfium2.*", "anthropic.*", "faster_whisper.*", "yt_dlp.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

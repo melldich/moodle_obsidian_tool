@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "moodle2obsidian": {
+      "command": "uv",
+      "args": ["run", "--no-sync", "python", "-m", "moodle2obsidian", "mcp"]
+    }
+  }
+}

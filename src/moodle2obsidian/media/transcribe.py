@@ -89,7 +89,7 @@ def to_srt(segments: list[Segment]) -> str:
 def to_markdown(segments: list[Segment], paragraph_sec: float = 60) -> str:
     """Readable text in ~1-minute paragraphs, each starting with its timestamp."""
     paragraphs: list[str] = []
-    start, words = 0.0, []
+    start, words = 0.0, list[str]()
     for seg in segments:
         if words and seg.start - start >= paragraph_sec:
             paragraphs.append(f"[{_stamp(start)}] " + " ".join(words))
@@ -141,13 +141,13 @@ def _strip_tags(text: str) -> str:
 
 def _seconds(stamp: str) -> float:
     parts = stamp.replace(",", ".").split(":")
-    return sum(float(p) * 60**i for i, p in enumerate(reversed(parts)))
+    return float(sum(float(p) * 60**i for i, p in enumerate(reversed(parts))))
 
 
 def choose_track(info: dict[str, Any]) -> str | None:
     """Manual subtitles first, then YouTube's speech recognition in the video's own language."""
-    manual = [k for k in info.get("subtitles") or {} if k != "live_chat"]
-    auto = list(info.get("automatic_captions") or {})
+    manual = [str(k) for k in info.get("subtitles") or {} if k != "live_chat"]
+    auto = [str(k) for k in info.get("automatic_captions") or {}]
     language = str(info.get("language") or "")
     for prefix in ((language,) if language else ()) + SUB_PREFIXES:
         for key in manual:
@@ -311,7 +311,7 @@ class GroqBackend:
 class LocalBackend:
     def __init__(self, cfg: TranscriptionConfig) -> None:
         try:
-            from faster_whisper import WhisperModel  # type: ignore[import-not-found]
+            from faster_whisper import WhisperModel
         except ImportError:
             raise AudioUnavailable(
                 "Локальная расшифровка не установлена: uv sync --extra local-whisper",

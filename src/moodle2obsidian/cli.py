@@ -483,6 +483,17 @@ def _print_vault(report: VaultReport, settings: Settings) -> None:
         )
 
 
+@app.command("mcp")
+def mcp_server(
+    ctx: typer.Context,
+    allow_sync: Annotated[bool, typer.Option("--allow-sync", help="Разрешить инструмент run_sync")] = False,
+) -> None:
+    """MCP-сервер (stdio, только чтение) / MCP server (stdio, read-only)."""
+    from .mcp_server import build_server  # imported lazily: the MCP SDK is only needed here
+
+    build_server(load_settings(ctx.obj), allow_sync=allow_sync).run("stdio")
+
+
 @app.command("rebuild-notes")
 def rebuild_notes(ctx: typer.Context) -> None:
     """Пересобрать заметки из локальных данных, без сети / Rebuild notes from local data, offline."""
@@ -508,5 +519,6 @@ def status(ctx: typer.Context) -> None:
         f"файлов / files: {stats['files']} ({stats['bytes'] / 1_048_576:.1f} MB)  "
         f"с текстом / with text: {stats['extracted']}  конспектов тем / topic summaries: {stats['summarized']}\n"
         f"Последний синк / last sync: {last}\n"
-        f"Загрузки / downloads: {escape(str(settings.downloads_dir))}"
+        f"Загрузки / downloads: {escape(str(settings.downloads_dir))}\n"
+        f"Данные / data: {escape(str(data_dir()))}  конфиг / config: {escape(str(default_config_path()))}"
     )

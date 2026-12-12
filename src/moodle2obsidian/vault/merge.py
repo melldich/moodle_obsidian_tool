@@ -66,7 +66,7 @@ def is_pristine(path: Path) -> bool:
     body = body.strip()
     if not data or not data.get("hash") or not (body.startswith(START) and body.endswith(END)):
         return False
-    return block_hash(body[len(START) : -len(END)]) == data["hash"]
+    return bool(block_hash(body[len(START) : -len(END)]) == data["hash"])
 
 
 def write_note(path: Path, fields: dict[str, Any], block: str) -> Result:

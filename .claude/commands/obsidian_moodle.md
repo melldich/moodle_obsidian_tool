@@ -41,11 +41,13 @@ sign in with their Claude account, exit, and tell you when done. (Summaries then
 
 ## 5. Sync
 Run `uv run python -m moodle2obsidian sync $ARGUMENTS` with a long timeout (it can take from minutes to an hour on
-the first run: downloads, text extraction, one summary per topic). If it stops early because of a Claude usage limit,
+the first run: downloads, text extraction, video captions, one summary per topic). If it stops early because of a Claude usage limit,
 say so — the next `/obsidian_moodle` continues where it stopped.
 
 ## 6. Report
-Summarise from the command output: courses, files downloaded, topics summarised, notes created/updated, any errors.
+Summarise from the command output: courses, files downloaded, videos transcribed, topics summarised, notes
+created/updated, any errors. If a video line warns about ffmpeg or a Groq key, explain that videos without captions
+need them (README → Videos) and that the user sets the key themselves with `set-key groq` in their terminal.
 Then tell the user how to look at the result:
 - open the vault folder in Obsidian, start from `Moodle/00 Dashboard.md`;
 - Graph View (Ctrl+G): topics link to their course map and to key concepts in `Moodle/Поняття` (`Concepts` for `en`);

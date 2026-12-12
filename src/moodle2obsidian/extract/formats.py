@@ -99,7 +99,8 @@ def html_to_markdown(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     # keep embedded videos as plain links, so lectures on YouTube/Drive stay visible in the notes
     for frame in soup.find_all(["iframe", "embed", "video"]):
-        src = frame.get("src") or (frame.find("source") or {}).get("src") or ""
+        source = frame.find("source")
+        src = frame.get("src") or (source.get("src") if source is not None else None) or ""
         if isinstance(src, str) and src.startswith("//"):
             src = "https:" + src
         if isinstance(src, str) and src.startswith(("http://", "https://")):
