@@ -17,6 +17,8 @@ from rich.markup import escape
 from rich.table import Table
 from rich.text import Text
 
+from . import notify
+from . import schedule as scheduler
 from .auth import Tokens, private_token_key, token_key
 from .auth.password import password_login
 from .auth.sso import sso_login
@@ -193,10 +195,11 @@ def login(
 class KeyName(StrEnum):
     anthropic = "anthropic"
     groq = "groq"
+    telegram = "telegram"
 
 
 @app.command("set-key")
-def set_key(service: Annotated[KeyName, typer.Argument(help="anthropic | groq")]) -> None:
+def set_key(service: Annotated[KeyName, typer.Argument(help="anthropic | groq | telegram")]) -> None:
     """Сохранить API-ключ в системный keyring / Store an API key in the system keyring."""
     value = typer.prompt(f"{service.value} API key (ввод скрыт / hidden)", hide_input=True).strip()
     if not value:
@@ -360,6 +363,8 @@ def sync(
         if summaries is not None:
             _print_summaries(summaries)
         _print_vault(notes, settings)
+        if settings.notify.telegram:
+            _notify(settings, report.downloaded, transcripts, summaries, notes)
     console.print(f"Папка / folder: {escape(str(settings.downloads_dir))}")
     failed = report.failed + (extracted.failed if extracted else []) + (summaries.failed if summaries else [])
     # a video that cannot be transcribed (private, deleted) is reported but does not fail the sync
@@ -370,6 +375,70 @@ def sync(
         for label, reason in failed:
             console.print(Text(f"  ✗ {label}: {reason}", style="red"))
         raise typer.Exit(1)
+
+
+def _notify(
+    settings: Settings,
+    downloaded: int,
+    transcripts: TranscribeReport | None,
+    summaries: SummaryReport | None,
+    notes: VaultReport,
+) -> None:
+    uk = settings.language == "uk"
+    stats = [f"{'Завантажено файлів' if uk else 'Files downloaded'}: {downloaded}"]
+    if transcripts is not None:
+        stats.append(f"{'Розшифровано відео' if uk else 'Videos transcribed'}: {transcripts.done}")
+    if summaries is not None:
+        stats.append(f"{'Нових конспектів' if uk else 'New summaries'}: {summaries.done}")
+    text = notify.report_text(stats, notes.new_this_week, notes.upcoming, settings.language)
+    try:
+        if not settings.notify.telegram_chat_id:
+            raise M2OError("Нет chat id — выполните m2o notify-test", "No chat id — run m2o notify-test")
+        notify.send(settings.notify.telegram_chat_id, text)
+        console.print("Telegram: [green]✓[/green]")
+    except M2OError as exc:  # a failed notification must not fail the sync
+        console.print(Text(f"  ! Telegram: {exc.ru} / {exc.en}", style="yellow"))
+
+
+@app.command("notify-test")
+def notify_test(ctx: typer.Context) -> None:
+    """Проверить Telegram и запомнить chat id / Test Telegram and remember the chat id."""
+    path = ctx.obj or default_config_path()
+    settings = load_settings(ctx.obj)
+    if not settings.notify.telegram_chat_id:
+        settings.notify.telegram_chat_id = notify.detect_chat_id()
+    settings.notify.telegram = True
+    notify.send(settings.notify.telegram_chat_id, "✓ moodle2obsidian: Telegram OK")
+    save_settings(settings, path)
+    console.print("[green]✓[/green] Telegram: сообщение отправлено, уведомления включены / sent, notifications on")
+
+
+schedule_app = typer.Typer(help="Еженедельный sync / weekly sync", no_args_is_help=True)
+app.add_typer(schedule_app, name="schedule")
+
+
+@schedule_app.command("install")
+def schedule_install(
+    day: Annotated[str, typer.Option("--day", help="MON..SUN")] = "MON",
+    at: Annotated[str, typer.Option("--time", help="HH:MM")] = "09:00",
+) -> None:
+    """Запускать sync раз в неделю / Run sync weekly."""
+    where = scheduler.install(day, at)
+    console.print(f"[green]✓[/green] {escape(where)} — {day} {at}: {escape(' '.join(scheduler.sync_command()))}")
+
+
+@schedule_app.command("status")
+def schedule_status() -> None:
+    """Показать расписание / Show the schedule."""
+    info = scheduler.status()
+    console.print(Text(info) if info else "Расписание не установлено / no schedule installed")
+
+
+@schedule_app.command("remove")
+def schedule_remove() -> None:
+    """Удалить расписание / Remove the schedule."""
+    removed = scheduler.remove()
+    console.print("[green]✓[/green] удалено / removed" if removed else "Расписания не было / nothing to remove")
 
 
 def _print_transcripts(report: TranscribeReport) -> None:

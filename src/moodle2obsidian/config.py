@@ -100,6 +100,11 @@ class TranscriptionConfig(BaseModel):
     timeout_sec: float = Field(1800, gt=0)  # per video
 
 
+class NotifyConfig(BaseModel):
+    telegram: bool = False  # bot token: `m2o set-key telegram`; chat id is detected by `m2o notify-test`
+    telegram_chat_id: str = ""
+
+
 class CoursesConfig(BaseModel):
     include: list[str] = Field(default_factory=list)  # course ids or name substrings; empty = all
     exclude: list[str] = Field(default_factory=list)
@@ -137,6 +142,7 @@ class Settings(BaseSettings):
     courses: CoursesConfig = Field(default_factory=CoursesConfig)
     fetch: FetchConfig = Field(default_factory=FetchConfig)
     extract: ExtractConfig = Field(default_factory=ExtractConfig)
+    notify: NotifyConfig = Field(default_factory=NotifyConfig)
 
     @property
     def downloads_dir(self) -> Path:

@@ -191,6 +191,11 @@ class State:
         rows = self.conn.execute("SELECT cmid, data FROM modules WHERE course_id = ?", (course_id,))
         return {int(r["cmid"]): json.loads(r["data"]) for r in rows}
 
+    def module_times(self, course_id: int) -> dict[int, int]:
+        """When each module was first seen or last changed (unix time)."""
+        rows = self.conn.execute("SELECT cmid, updated_at FROM modules WHERE course_id = ?", (course_id,))
+        return {int(r["cmid"]): int(r["updated_at"]) for r in rows}
+
     def files_for_module(self, cmid: int) -> list[sqlite3.Row]:
         return list(
             self.conn.execute(

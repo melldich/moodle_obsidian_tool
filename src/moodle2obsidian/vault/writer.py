@@ -52,6 +52,8 @@ LABELS: dict[str, dict[str, str]] = {
         "activities": "Тести та активності",
         "tasks": "Завдання",
         "tasks_and_tests": "Завдання та тести",
+        "new": "Нове за тиждень",
+        "more": "і ще {n}",
         "condition": "Умова",
         "deadline": "Дедлайн",
         "deadlines": "Найближчі дедлайни",
@@ -78,6 +80,8 @@ LABELS: dict[str, dict[str, str]] = {
         "activities": "Tests & activities",
         "tasks": "Assignments",
         "tasks_and_tests": "Assignments & tests",
+        "new": "New this week",
+        "more": "and {n} more",
         "condition": "Task",
         "deadline": "Deadline",
         "deadlines": "Upcoming deadlines",
@@ -91,6 +95,7 @@ LABELS: dict[str, dict[str, str]] = {
 }
 GENERATED_TYPES = {"topic", "lecture", "assignment", "moc", "dashboard", "concept"}  # incl. earlier layouts
 DASHBOARD = "00 Dashboard"
+_PLAIN = re.compile(r"[*_`\\]|\[\[|\]\]")  # Markdown → plain text for notifications
 
 
 @dataclass
@@ -102,6 +107,8 @@ class VaultReport:
     attachments: int = 0
     conflicts: list[str] = field(default_factory=list)
     kept_stale: list[str] = field(default_factory=list)
+    new_this_week: list[str] = field(default_factory=list)  # "CODE · topic: material, material"
+    upcoming: list[str] = field(default_factory=list)  # deadlines in the next 7 days
 
 
 @dataclass
@@ -194,6 +201,7 @@ class VaultWriter:
         self._written: set[Path] = set()
         self.notes_dir = settings.notes_dir
         self._concepts: dict[str, dict[str, Any]] = {}
+        self._recent: dict[str, tuple[int, str, list[str]]] = {}  # note → (latest change, course code, materials)
 
     def write_all(self) -> VaultReport:
         mocs = [self._course(course) for course in self.state.courses()]
@@ -250,6 +258,8 @@ class VaultWriter:
         ctx = _Course(cid, code, title, note_name(title, 60), note_name(f"{title} (MOC)"), tag)
         base = {"course": title, "course_id": cid}
         modules = self.state.modules(cid)
+        times = self.state.module_times(cid)
+        week_ago = time.time() - 7 * 86400
         topics = []
         for section in course.get("sections") or []:
             num = int(section.get("section") or 0)
@@ -258,8 +268,10 @@ class VaultWriter:
             if not any(m.get("modname") in MATERIAL_MODULES for m in items):
                 for module in items:  # tests/exams-only section: list its tasks in the MOC, no topic node
                     self._task(module, ctx, topic=None)
+                self._note_recent(ctx.moc, code, items, times, week_ago)
                 continue
             note = self._unique(note_name(f"{code} {num:02d} {name}"), ctx.used_names)
+            self._note_recent(note, code, items, times, week_ago)
             fields = {
                 **base,
                 "section": num,
@@ -284,6 +296,14 @@ class VaultWriter:
         }
         self._write([ctx.folder, f"{ctx.moc}.md"], fields, "\n\n".join(moc))
         return ctx.moc
+
+    def _note_recent(
+        self, note: str, code: str, items: list[dict[str, Any]], times: dict[int, int], since: float
+    ) -> None:
+        fresh = [(times[int(m["id"])], str(m.get("name") or "")) for m in items if times.get(int(m["id"]), 0) >= since]
+        if fresh:
+            latest, _, names = self._recent.get(note, (0, code, []))
+            self._recent[note] = (max(latest, *(t for t, _ in fresh)), code, names + [n for _, n in fresh])
 
     def _topic(self, section: dict[str, Any], items: list[dict[str, Any]], ctx: _Course, note: str) -> str:
         intro = [html_to_markdown(str(section.get("summary") or ""))]
@@ -522,6 +542,17 @@ class VaultWriter:
         now = time.time()
         upcoming = sorted(d for d in self._deadlines if d[0] >= now)[:20]
         deadline_lines = [f"- {_when(ts)} — {text} ({md_text(code)})" for ts, text, code in upcoming]
+        self.report.upcoming = [
+            f"{_when(ts)} — {_PLAIN.sub('', text)} ({code})" for ts, text, code in upcoming if ts < now + 7 * 86400
+        ]
+        recent = sorted(self._recent.items(), key=lambda item: -item[1][0])
+        self.report.new_this_week = [f"{code} · {note}: {', '.join(names)}" for note, (_, code, names) in recent]
+        new_lines = [
+            f"- [[{note}]] — " + ", ".join(md_text(n) for n in names[:6]) + (" …" if len(names) > 6 else "")
+            for note, (_, _, names) in recent[:25]
+        ]
+        if len(recent) > 25:
+            new_lines.append(f"- … {self.t['more'].format(n=len(recent) - 25)}")
         dataview = (
             "```dataview\n"
             f'TABLE WITHOUT ID L.text AS "{self.t["tasks"]}", L.deadline AS "{self.t["deadline"]}", '
@@ -536,6 +567,8 @@ class VaultWriter:
             "# Moodle",
             f"## {self.t['courses']}",
             "\n".join(f"- [[{moc}]]" for moc in mocs) or "—",
+            f"## {self.t['new']}",
+            "\n".join(new_lines) or "—",
             f"## {self.t['deadlines']}",
             "\n".join(deadline_lines) or "—",
             dataview,
