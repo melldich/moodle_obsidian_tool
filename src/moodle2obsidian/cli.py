@@ -27,6 +27,7 @@ from .extract.runner import extract_pending
 from .fetch.collect import Collector, available_functions, course_skip_reason, fetch_courses
 from .fsutil import exclusive_lock
 from .log import redact, setup_logging
+from .media.transcribe import TranscribeReport, transcribe_pending
 from .moodle.client import MoodleClient, fetch_public_config, normalize_site_url
 from .moodle.doctor import EXTERNAL_TOOLS, check_functions, check_tools
 from .notes.summarize import SummaryReport, estimate_tokens, pending_jobs, summarize
@@ -289,7 +290,7 @@ def sync(
         list[int] | None, typer.Option("--course", help="Только эти ID курсов / only these course IDs")
     ] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Показать, что будет скачано / plan only")] = False,
-    no_video: Annotated[bool, typer.Option("--no-video", help="Не качать видеофайлы / skip video files")] = False,
+    no_video: Annotated[bool, typer.Option("--no-video", help="Без видео / skip videos")] = False,
     no_llm: Annotated[bool, typer.Option("--no-llm", help="Без LLM-конспектов / skip LLM summaries")] = False,
 ) -> None:
     """Скачать новые и изменённые материалы / Fetch new and changed materials."""
@@ -315,6 +316,8 @@ def sync(
             report = collector.run(selected)
         extracted = None
         summaries = None
+        transcripts = None
+        video_on = settings.transcription.enabled and not no_video
         if dry_run and not no_llm:
             planned = pending_jobs(state, settings)
             console.print(
@@ -326,6 +329,9 @@ def sync(
                 extracted = extract_pending(
                     state, settings.extracted_dir, settings.extract, on_event=lambda m: console.print(Text(m))
                 )
+            if video_on:
+                with console.status("Расшифровка видео… / transcribing videos…"):
+                    transcripts = transcribe_pending(state, settings, on_event=lambda m: console.print(Text(m)))
             if not no_llm:
                 with console.status(f"Конспекты ({settings.llm.backend})… / summarising topics…"):
                     summaries = summarize(state, settings, on_event=lambda m: console.print(Text(m)))
@@ -349,16 +355,31 @@ def sync(
             f"не поддерживается / unsupported: {extracted.unsupported}  "
             f"картинки и медиа / images & media: {extracted.skipped}"
         )
+        if transcripts is not None:
+            _print_transcripts(transcripts)
         if summaries is not None:
             _print_summaries(summaries)
         _print_vault(notes, settings)
     console.print(f"Папка / folder: {escape(str(settings.downloads_dir))}")
     failed = report.failed + (extracted.failed if extracted else []) + (summaries.failed if summaries else [])
+    # a video that cannot be transcribed (private, deleted) is reported but does not fail the sync
+    for label, reason in transcripts.failed if transcripts else []:
+        console.print(Text(f"  · видео / video «{label}»: {reason}", style="dim"))
     if failed:
         console.print(f"[red]Ошибки / failed: {len(failed)}[/red]")
         for label, reason in failed:
             console.print(Text(f"  ✗ {label}: {reason}", style="red"))
         raise typer.Exit(1)
+
+
+def _print_transcripts(report: TranscribeReport) -> None:
+    console.print(
+        f"Видео / videos: расшифровано / transcribed {report.done} (субтитры / captions {report.from_captions}, "
+        f"аудио / audio {report.from_audio})  готово ранее / cached {report.cached}  "
+        f"осталось / left {report.pending_left}  не удалось / failed {len(report.failed)}"
+    )
+    if report.audio_blocked:
+        console.print(Text(f"  ! {report.audio_blocked}", style="yellow"))
 
 
 def _print_summaries(report: SummaryReport) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -46,4 +47,7 @@ def check_functions(site_info: Mapping[str, Any]) -> list[FunctionCheck]:
 
 
 def check_tools() -> dict[str, str | None]:
-    return {name: shutil.which(name) for name in EXTERNAL_TOOLS}
+    found = {name: shutil.which(name) for name in EXTERNAL_TOOLS}
+    spec = importlib.util.find_spec("yt_dlp")  # installed as a Python dependency, run as `python -m yt_dlp`
+    found["yt-dlp"] = found["yt-dlp"] or (spec.origin if spec else None)
+    return found

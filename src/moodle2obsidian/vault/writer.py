@@ -26,6 +26,7 @@ from urllib.parse import unquote
 from ..config import Settings
 from ..errors import M2OError
 from ..extract.formats import decode, html_to_markdown
+from ..media.videos import VIDEO_HOSTS
 from ..notes.concepts import concept_key, sanitize_llm_markdown
 from ..notes.summarize import MATERIAL_MODULES, load_topic_notes
 from ..safety import safe_join, sanitize_filename
@@ -88,7 +89,6 @@ LABELS: dict[str, dict[str, str]] = {
         "mentioned": "Appears in topics",
     },
 }
-VIDEO_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "drive.google.com", "panopto", "kaltura", "loom.com")
 GENERATED_TYPES = {"topic", "lecture", "assignment", "moc", "dashboard", "concept"}  # incl. earlier layouts
 DASHBOARD = "00 Dashboard"
 

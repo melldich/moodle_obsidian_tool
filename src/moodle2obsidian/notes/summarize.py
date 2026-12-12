@@ -21,6 +21,8 @@ from ..config import Settings, config_dir
 from ..extract.formats import decode, html_to_markdown
 from ..fsutil import secure_mkdir
 from ..llm import Backend, LLMError, make_backend
+from ..media.transcribe import load_transcript
+from ..media.videos import topic_videos
 from ..state.db import State
 
 if TYPE_CHECKING:
@@ -125,7 +127,11 @@ def build_user_message(job: TopicJob) -> str:
 
 
 def topic_sources(
-    state: State, section: dict[str, Any], items: list[dict[str, Any]], extracted_dir: Path
+    state: State,
+    section: dict[str, Any],
+    items: list[dict[str, Any]],
+    extracted_dir: Path,
+    transcripts_dir: Path | None = None,
 ) -> list[tuple[str, str, str]]:
     """Everything a student would study in this topic, as plain text."""
     sources: list[tuple[str, str, str]] = []
@@ -160,6 +166,11 @@ def topic_sources(
                 kind = Path(filename).suffix.lstrip(".").lower() or "file"
             if text.strip():
                 sources.append((f"{name} — {filename}", kind, text))
+    if transcripts_dir is not None:
+        for video in topic_videos(state, section, items):
+            transcript = load_transcript(transcripts_dir, video.key)
+            if transcript:
+                sources.append((video.title, "video transcript", transcript))
     return [s for s in sources if s[2].strip()]
 
 
@@ -188,7 +199,9 @@ def topic_jobs(state: State, settings: Settings) -> list[TopicJob]:
                 continue
             name = str(section.get("name") or f"Topic {section.get('section')}")
             sources = _fit(
-                topic_sources(state, section, items, settings.extracted_dir), settings.llm.max_input_chars, name
+                topic_sources(state, section, items, settings.extracted_dir, settings.transcripts_dir),
+                settings.llm.max_input_chars,
+                name,
             )
             if not sources:
                 continue

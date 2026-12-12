@@ -94,6 +94,10 @@ class TranscriptionConfig(BaseModel):
     device: Literal["auto", "cpu", "cuda"] = "auto"
     local_model: str = "large-v3-turbo"
     groq_model: str = "whisper-large-v3-turbo"
+    enabled: bool = True
+    max_videos_per_run: int = Field(150, ge=0)  # the rest waits for the next sync
+    max_duration_min: int = Field(240, gt=0)  # longer recordings are not transcribed from audio
+    timeout_sec: float = Field(1800, gt=0)  # per video
 
 
 class CoursesConfig(BaseModel):
@@ -145,6 +149,10 @@ class Settings(BaseSettings):
     @property
     def notes_dir(self) -> Path:
         return data_dir() / "notes"
+
+    @property
+    def transcripts_dir(self) -> Path:
+        return data_dir() / "transcripts"
 
     @classmethod
     def settings_customise_sources(

@@ -30,10 +30,12 @@ dependencies = [
   "nh3",
   "pillow",
   "beautifulsoup4",
+  "yt-dlp[default]>=2025.11",
 ]
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=1.0"]
+local-whisper = ["faster-whisper>=1.1"]
 
 [project.urls]
 Repository = "https://github.com/melldich/moodle_obsidian_tool"

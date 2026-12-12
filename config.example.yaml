@@ -53,3 +53,7 @@ transcription:
   device: auto                         # auto | cpu | cuda  (local only)
   local_model: large-v3-turbo
   groq_model: whisper-large-v3-turbo
+  enabled: true                        # YouTube captions are used first; audio is transcribed only without them
+  max_videos_per_run: 150              # the rest waits for the next sync
+  max_duration_min: 240
+  timeout_sec: 1800
